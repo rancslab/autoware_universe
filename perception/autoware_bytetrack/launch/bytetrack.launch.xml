@@ -7,6 +7,8 @@
   <arg name="bytetrack_param_path" default="$(find-pkg-share autoware_bytetrack)/config/bytetrack.param.yaml"/>
   <arg name="bytetrack_visualizer_param_path" default="$(find-pkg-share autoware_bytetrack)/config/bytetrack_visualizer.param.yaml"/>
   <arg name="enable_visualizer" default="true"/>
+  <!-- camera_info matching in_image; needed by the RViz "Camera" display on the visualizer output -->
+  <arg name="in_camera_info" default="$(eval &quot;'/'.join('$(var in_image)'.split('/')[:-1]) + '/camera_info'&quot;)"/>
   <arg name="camera_index" default="0"/>
 
   <node pkg="autoware_bytetrack" exec="bytetrack_node_exe" name="bytetrack$(var camera_index)" output="screen">
@@ -21,5 +23,12 @@
     <remap from="~/in/rect" to="$(var tracked_rect)"/>
     <remap from="~/in/uuid" to="$(var tracked_rect)/debug/uuid"/>
     <param from="$(var bytetrack_visualizer_param_path)"/>
+  </node>
+
+  <!-- Republish the source camera_info under the visualizer namespace so RViz's Camera
+       display can pair it with ~/out/image. The visualizer itself publishes image only. -->
+  <node pkg="topic_tools" exec="relay" name="bytetrack_visualizer_camera_info_relay$(var camera_index)" output="log" if="$(var enable_visualizer)">
+    <param name="input_topic" value="$(var in_camera_info)"/>
+    <param name="output_topic" value="bytetrack_visualizer$(var camera_index)/out/camera_info"/>
   </node>
 </launch>
