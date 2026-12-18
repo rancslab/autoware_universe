@@ -565,6 +565,13 @@ std::vector<lane_change::TrajectoryGroup> generate_frenet_candidates(
     const auto max_lc_len = transient_data.lane_changing_length.max;
     const auto max_lane_changing_length = std::min(dist_to_end_from_lc_start, max_lc_len);
 
+    // Close to the goal / lane end there can be no room left: the length turns negative, and resampling the
+    // reference path with a negative arc length throws std::invalid_argument, which kills the planner.
+    if (max_lane_changing_length <= 0.0) {
+      RCLCPP_DEBUG(get_logger(), "Reject: no remaining length for lane changing.");
+      continue;
+    }
+
     constexpr auto resample_interval = 0.5;
     const auto target_lane_reference_path = get_reference_path_from_target_lane(
       common_data_ptr, lc_start_pose, max_lane_changing_length, resample_interval);
