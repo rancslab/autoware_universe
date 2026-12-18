@@ -304,6 +304,15 @@ std::pair<ResultWithReason, MPCData> MPC::getData(
   data.yaw_err = normalize_radian(
     tf2::getYaw(current_pose.orientation) - tf2::getYaw(data.nearest_pose.orientation));
 
+  // Use the direction of travel instead of the body heading: remove the inward attitude that is expected
+  // from the rear tire slip, otherwise the heading weight pushes the vehicle to the outside of the curve.
+  const double velocity = current_kinematics.twist.twist.linear.x;
+  if (m_param.rear_slip_gradient > 0.0 && m_is_forward_shift && velocity > 0.0) {
+    const double curvature = traj.smooth_k.at(data.nearest_idx);
+    data.yaw_err =
+      normalize_radian(data.yaw_err - m_param.rear_slip_gradient * velocity * velocity * curvature);
+  }
+
   // get predicted steer
   data.predicted_steer = m_steering_predictor->calcSteerPrediction();
 

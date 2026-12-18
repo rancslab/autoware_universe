@@ -61,6 +61,8 @@ MpcLateralController::MpcLateralController(
 
   m_mpc->m_use_steer_prediction = dp_bool("use_steer_prediction");
   m_mpc->m_param.steer_tau = dp_double("vehicle_model_steer_tau");
+  m_mpc->m_param.rear_slip_gradient = std::clamp(
+    node.declare_parameter<double>("vehicle_model_rear_slip_gradient", 0.0), 0.0, 0.02);  // [rad/(m/s^2)]
 
   /* stop state parameters */
   m_stop_state_entry_ego_speed = dp_double("stop_state_entry_ego_speed");
@@ -179,7 +181,11 @@ std::shared_ptr<VehicleModelInterface> MpcLateralController::createVehicleModel(
   const std::string vehicle_model_type = node.declare_parameter<std::string>("vehicle_model_type");
 
   if (vehicle_model_type == "kinematics") {
-    vehicle_model_ptr = std::make_shared<KinematicsBicycleModel>(wheelbase, steer_lim, steer_tau);
+    // Tire effects at speed, measured on the vehicle. Both 0 = original kinematics model.
+    const double understeer_gradient =
+      node.declare_parameter<double>("vehicle_model_understeer_gradient", 0.0);  // [rad/(m/s^2)]
+    vehicle_model_ptr = std::make_shared<KinematicsBicycleModel>(
+      wheelbase, steer_lim, steer_tau, std::clamp(understeer_gradient, 0.0, 0.01));
     return vehicle_model_ptr;
   }
 

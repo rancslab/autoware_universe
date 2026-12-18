@@ -19,9 +19,11 @@
 namespace autoware::motion::control::mpc_lateral_controller
 {
 KinematicsBicycleModel::KinematicsBicycleModel(
-  const double wheelbase, const double steer_lim, const double steer_tau)
+  const double wheelbase, const double steer_lim, const double steer_tau,
+  const double understeer_gradient)
 : VehicleModelInterface(/* dim_x */ 3, /* dim_u */ 1, /* dim_y */ 2, wheelbase)
 {
+  m_understeer_gradient = understeer_gradient;
   m_steer_lim = steer_lim;
   m_steer_tau = steer_tau;
 }
@@ -33,7 +35,8 @@ void KinematicsBicycleModel::calculateDiscreteMatrix(
   auto sign = [](double x) { return (x > 0.0) - (x < 0.0); };
 
   /* Linearize delta around delta_r (reference delta) */
-  double delta_r = atan(m_wheelbase * m_curvature);
+  const double wheelbase = effectiveWheelbase(m_velocity);
+  double delta_r = atan(wheelbase * m_curvature);
   if (std::abs(delta_r) >= m_steer_lim) {
     delta_r = m_steer_lim * static_cast<double>(sign(delta_r));
   }
@@ -43,7 +46,7 @@ void KinematicsBicycleModel::calculateDiscreteMatrix(
     velocity = 1e-04 * (m_velocity >= 0 ? 1 : -1);
   }
 
-  a_d << 0.0, velocity, 0.0, 0.0, 0.0, velocity / m_wheelbase * cos_delta_r_squared_inv, 0.0, 0.0,
+  a_d << 0.0, velocity, 0.0, 0.0, 0.0, velocity / wheelbase * cos_delta_r_squared_inv, 0.0, 0.0,
     -1.0 / m_steer_tau;
 
   b_d << 0.0, 0.0, 1.0 / m_steer_tau;
@@ -52,7 +55,7 @@ void KinematicsBicycleModel::calculateDiscreteMatrix(
 
   w_d << 0.0,
     -velocity * m_curvature +
-      velocity / m_wheelbase * (tan(delta_r) - delta_r * cos_delta_r_squared_inv),
+      velocity / wheelbase * (tan(delta_r) - delta_r * cos_delta_r_squared_inv),
     0.0;
 
   // bilinear discretization for ZOH system
@@ -66,7 +69,7 @@ void KinematicsBicycleModel::calculateDiscreteMatrix(
 
 void KinematicsBicycleModel::calculateReferenceInput(Eigen::MatrixXd & u_ref)
 {
-  u_ref(0, 0) = std::atan(m_wheelbase * m_curvature);
+  u_ref(0, 0) = std::atan(effectiveWheelbase(m_velocity) * m_curvature);
 }
 
 MPCTrajectory KinematicsBicycleModel::calculatePredictedTrajectoryInWorldCoordinate(
@@ -106,7 +109,7 @@ MPCTrajectory KinematicsBicycleModel::calculatePredictedTrajectoryInWorldCoordin
     Eigen::Vector3d dstate = Eigen::Vector3d::Zero();
     dstate(0) = velocity * std::cos(yaw);
     dstate(1) = velocity * std::sin(yaw);
-    dstate(2) = velocity * std::tan(input) / m_wheelbase;
+    dstate(2) = velocity * std::tan(input) / effectiveWheelbase(velocity);
 
     // Note: don't do "return state_w + dstate * dt", which does not work due to the lazy evaluation
     // in Eigen.

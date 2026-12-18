@@ -66,8 +66,12 @@ public:
    * @param [in] wheelbase wheelbase length [m]
    * @param [in] steer_lim steering angle limit [rad]
    * @param [in] steer_tau steering time constant for 1d-model [s]
+   * @param [in] understeer_gradient extra tire angle needed per lateral acceleration [rad/(m/s^2)].
+   *             0 (default) = pure kinematics. Only used when driving forward.
    */
-  KinematicsBicycleModel(const double wheelbase, const double steer_lim, const double steer_tau);
+  KinematicsBicycleModel(
+    const double wheelbase, const double steer_lim, const double steer_tau,
+    const double understeer_gradient = 0.0);
 
   /**
    * @brief destructor
@@ -107,6 +111,16 @@ public:
 private:
   double m_steer_lim;  //!< @brief steering angle limit [rad]
   double m_steer_tau;  //!< @brief steering time constant for 1d-model [s]
+  double m_understeer_gradient;  //!< @brief [rad/(m/s^2)], 0 = pure kinematics
+
+  /**
+   * @brief wheelbase that gives the real turning radius of an understeering vehicle at this speed:
+   *        steer = L * k + K * v^2 * k = (L + K * v^2) * k
+   */
+  double effectiveWheelbase(const double velocity) const
+  {
+    return velocity > 0.0 ? m_wheelbase + m_understeer_gradient * velocity * velocity : m_wheelbase;
+  }
 };
 }  // namespace autoware::motion::control::mpc_lateral_controller
 #endif  // AUTOWARE__MPC_LATERAL_CONTROLLER__VEHICLE_MODEL__VEHICLE_MODEL_BICYCLE_KINEMATICS_HPP_

@@ -122,6 +122,10 @@ struct MPCParam
 
   // Curvature threshold to determine when to use "low curvature" parameter settings.
   double low_curvature_thresh_curvature;
+
+  // Rear axle slip angle per lateral acceleration [rad/(m/s^2)]. In a curve the rear tires slip outward, so
+  // the body points inward while the vehicle tracks the path. 0 = no slip. Only used when driving forward.
+  double rear_slip_gradient = 0.0;
 };
 
 struct TrajectoryFilteringParam
